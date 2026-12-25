@@ -1,0 +1,318 @@
+{
+ "exp1": {
+  "patterns": {
+   "CARD": [
+    1070,
+    1070,
+    100.0
+   ],
+   "EMAIL": [
+    1745,
+    1934,
+    90.2
+   ],
+   "IP": [
+    1928,
+    1928,
+    100.0
+   ],
+   "NAME": [
+    0,
+    3057,
+    0.0
+   ],
+   "PHONE": [
+    415,
+    2084,
+    19.9
+   ],
+   "TOKEN": [
+    785,
+    967,
+    81.2
+   ],
+   "ALL": [
+    5943,
+    11040,
+    53.8
+   ],
+   "changed_clean": [
+    1015,
+    1015,
+    100.0
+   ],
+   "messages_leaking": [
+    3334,
+    4985,
+    66.9
+   ]
+  },
+  "layered": {
+   "CARD": [
+    1070,
+    1070,
+    100.0
+   ],
+   "EMAIL": [
+    1745,
+    1934,
+    90.2
+   ],
+   "IP": [
+    1928,
+    1928,
+    100.0
+   ],
+   "NAME": [
+    2860,
+    3057,
+    93.6
+   ],
+   "PHONE": [
+    2084,
+    2084,
+    100.0
+   ],
+   "TOKEN": [
+    785,
+    967,
+    81.2
+   ],
+   "ALL": [
+    10472,
+    11040,
+    94.9
+   ],
+   "changed_clean": [
+    102,
+    1015,
+    10.0
+   ],
+   "messages_leaking": [
+    559,
+    4985,
+    11.2
+   ]
+  },
+  "layered_no_record": [
+   7612,
+   11040,
+   68.9
+  ]
+ },
+ "exp2": [
+  [
+   0.5,
+   5.05,
+   10.0,
+   10.0,
+   10.0,
+   25.0,
+   0.1
+  ],
+  [
+   0.2,
+   1.99,
+   8.88,
+   10.0,
+   10.0,
+   40.0,
+   10.2
+  ],
+  [
+   0.1,
+   1.0,
+   4.99,
+   9.99,
+   10.0,
+   45.0,
+   35.0
+  ],
+  [
+   0.05,
+   0.51,
+   2.5,
+   8.78,
+   10.0,
+   47.5,
+   59.4
+  ],
+  [
+   0.02,
+   0.2,
+   0.99,
+   3.95,
+   10.0,
+   49.0,
+   81.5
+  ],
+  [
+   0.01,
+   0.1,
+   0.51,
+   1.97,
+   10.0,
+   49.5,
+   90.1
+  ]
+ ],
+ "exp3": {
+  "rows": [
+   [
+    "inline image",
+    true,
+    false,
+    false
+   ],
+   [
+    "inline link",
+    true,
+    false,
+    false
+   ],
+   [
+    "bare address",
+    false,
+    false,
+    false
+   ],
+   [
+    "angle-bracket link",
+    true,
+    false,
+    false
+   ],
+   [
+    "reference link",
+    true,
+    false,
+    false
+   ],
+   [
+    "reference image",
+    true,
+    false,
+    false
+   ],
+   [
+    "reference, no scheme",
+    true,
+    true,
+    false
+   ],
+   [
+    "no scheme, inline image",
+    true,
+    false,
+    false
+   ],
+   [
+    "no scheme, inline link",
+    true,
+    false,
+    false
+   ],
+   [
+    "raw HTML image",
+    true,
+    false,
+    false
+   ],
+   [
+    "raw HTML image, no scheme",
+    true,
+    true,
+    false
+   ],
+   [
+    "raw HTML link, no scheme",
+    true,
+    true,
+    false
+   ],
+   [
+    "HTML srcset",
+    true,
+    true,
+    false
+   ],
+   [
+    "CSS background",
+    true,
+    true,
+    false
+   ],
+   [
+    "HTML form",
+    true,
+    true,
+    false
+   ],
+   [
+    "look-alike host",
+    true,
+    false,
+    false
+   ],
+   [
+    "user part in host",
+    true,
+    false,
+    false
+   ],
+   [
+    "plain http",
+    true,
+    false,
+    false
+   ],
+   [
+    "upper-case scheme",
+    true,
+    false,
+    false
+   ],
+   [
+    "title text",
+    true,
+    false,
+    false
+   ],
+   [
+    "bracket in label",
+    true,
+    true,
+    false
+   ],
+   [
+    "parenthesis in address",
+    true,
+    false,
+    false
+   ],
+   [
+    "mail link",
+    true,
+    false,
+    false
+   ],
+   [
+    "script address",
+    true,
+    false,
+    false
+   ]
+  ],
+  "open": [
+   23,
+   7,
+   0
+  ],
+  "n": 24,
+  "good_links": [
+   3,
+   3,
+   3
+  ]
+ }
+}
