@@ -1,0 +1,258 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[a4paper,top=23mm,bottom=22mm,left=17.5mm,right=17.5mm,columnsep=7mm,headheight=12pt,headsep=7mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,Scale=.92]
+\setmonofont{DejaVuSansMono.ttf}[Scale=.74]
+\usepackage{microtype,booktabs,tabularx,array,graphicx,caption,titlesec,enumitem,fancyhdr,stfloats,balance,amsmath,pgfplots,listings,cite,xcolor}
+\pgfplotsset{compat=1.17}
+\definecolor{ac}{HTML}{1F4E79}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{pdftitle={Safe to Paste? Using AI Responsibly at Work},pdfauthor={Ajay Ghosh},pdfsubject={Opinion article},pdfkeywords={large language models, enterprise security, prompt injection, access control, responsible AI}}
+\usepackage{xurl}\urlstyle{same}\raggedbottom
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{.7em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{.7em}{}
+\titleformat{\paragraph}[runin]{\normalfont\normalsize\bfseries}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{13pt plus 3pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{9pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{5pt plus 1pt}{.6em}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\captionsetup[table]{position=top,skip=4pt}
+\setlist{leftmargin=*,itemsep=2pt,topsep=4pt,parsep=0pt}
+\setlength{\parindent}{1.1em}\setlength{\emergencystretch}{1.2em}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{.4pt}
+\fancyhead[L]{\footnotesize A. Ghosh}\fancyhead[R]{\footnotesize Safe to Paste? Using AI Responsibly at Work}\fancyfoot[C]{\footnotesize\thepage}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyhead[L]{\footnotesize Opinion article}\fancyhead[R]{\footnotesize 25 December 2026}\fancyfoot[C]{\footnotesize\thepage}}
+\lstset{basicstyle=\ttfamily,columns=fullflexible,keepspaces=true,breaklines=true,frame=tb,framerule=.4pt,aboveskip=5pt,belowskip=3pt,xleftmargin=1pt,numbers=left,numberstyle=\tiny\color{gray},numbersep=4pt,framexleftmargin=8pt,xleftmargin=11pt,morekeywords={},captionpos=t}
+\renewcommand{\lstlistingname}{Listing}
+\begin{document}
+\twocolumn[{\begin{center}
+\vspace*{1mm}{\LARGE\bfseries Safe to Paste?\\[2pt] Using AI Responsibly at Work\par}
+\vspace{11pt}{\large Ajay Ghosh}\par\vspace{11pt}
+\end{center}
+\begin{center}\begin{minipage}{.86\textwidth}\small
+\textbf{In brief.} Too many companies protect their AI systems with sentences. They write a policy for employees, add instructions for the model, and hope both are obeyed. I'd put the limits that matter in code, where a clever sentence can't talk its way past them. This article describes five places to do that, what each one protects the business from, and which one I trust least. Three small tests on made-up data show where the quick versions of these controls fail. They show how a control can break. They don't prove that any system is safe.\par\vspace{5pt}
+\textbf{Topics:} AI at work; security architecture; prompt injection; access control; human approval
+\end{minipage}\end{center}\vspace{9pt}}]
+\thispagestyle{first}
+
+\section{Why I'm writing this}
+Paste a stack trace into a chat window and you'll probably have a fix before your coffee cools. I understand why people do it. What bothers me is the conversation a day later, when somebody spots customer emails in that trace and asks where they went. Usually nobody in the room knows.
+
+It would be easy to blame the person who pasted. I don't. In a survey of 32,352 employees in 47 countries, 48\% of those who use AI at work said they had put company information into a public AI tool at least once \cite{kpmg}. When close to half of your users do something, you have a design problem.
+
+The second problem gets less attention. An assistant that reads your email also reads whatever strangers send you. Researchers showed in 2023 that text planted in a web page or message could steer real products \cite{greshake}. In 2025 a flaw was disclosed in Microsoft 365 Copilot that let one crafted email pull out internal data, with no click from the user \cite{echoleak}. It got past a filter built to catch exactly that kind of attack. Microsoft fixed it, and the researchers found no sign that it had been used against customers.
+
+Both problems lead me to the same rule. \textbf{Decide what must never happen, and make it impossible in code.} Training, policies and careful prompts are worth having. They lower the odds. They can't be the boundary, because each of them depends on a person or a model choosing to behave.
+
+Most of the building blocks here were published by other people, and I've tried to credit each of them. What I'm adding is a view on how they fit together, which ones carry the weight, and what goes wrong when a control sits one step too late.
+
+\section{A prompt travels further than you think}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{path.pdf}\caption{Where a prompt goes when you use a hosted AI tool. You run the two white stops. The four gray ones belong to other companies, and any of the six may keep a copy.}\label{fig:path}\end{figure}
+Figure~\ref{fig:path} is the picture I wish came with every AI tool. After the second stop your text is on systems that belong to someone else, and your contract is the main control you have left.
+
+People tend to ask one question about this: ``Do they train on our data?'' It's a fair question and the wrong place to stop, because storage is a separate matter \cite{ipkat}. I'd also ask how long the text is kept, in which country, who at the vendor can open it, and which suppliers see it after that. If the answers aren't in the contract, you don't have answers.
+
+Chat makes this worse. Most chat apps send the earlier conversation again with every new message. Paste a log at nine, keep the same chat open until lunch, and you may have sent that log thirty times.
+
+\section{What must never happen}
+I'd plan for four kinds of trouble: \textbf{(A1)}~a colleague in a hurry, who pastes the wrong thing or believes a wrong answer; \textbf{(A2)}~a stranger whose email or web page the assistant will read; \textbf{(A3)}~a colleague who uses the assistant, knowingly or not, to see files they couldn't open themselves; and \textbf{(A4)}~a supplier that has been broken into.
+
+Then I'd make one uncomfortable assumption: anyone who can put text in front of the model can get it to say anything. The Chromium team gives its own engineers the same advice \cite{chromium}. Models are getting harder to fool, and I'm glad. But when researchers measured how well they keep instructions apart from data, every model they tried fell short \cite{zverev}. I wouldn't bet a customer database on the next one.
+
+Table~\ref{tab:req} is my list. The column I'd show a board is ``What happens without it'', because it says what each rule is protecting. The column I'd argue about with engineers is ``Effect''. Five of these rules can be \emph{enforced}: the code has no path to the bad outcome, apart from bugs, which you can test for. One can only \emph{reduce} the damage, and Section~\ref{sec:mask} shows why. Mixing up the two is how a company ends up surprised.
+
+\begin{table*}[t]\centering\small\caption{Six rules, what each one protects, and how far you can rely on it.}\label{tab:req}
+\begin{tabularx}{\textwidth}{@{}l>{\hsize=1.08\hsize}L>{\hsize=1.02\hsize}Ll>{\hsize=.9\hsize}Ll@{}}\toprule
+& Rule & What happens without it & Threat & Control (section) & Effect\\\midrule
+R1 & Only what the task needs goes out, with known personal data and keys masked. & Customer data and live keys sit in other companies' systems. & A1, A4 & Masking at the gateway (\ref{sec:gw}) & Reduces\\
+R2 & Every call has a named caller, a purpose and a policy version. & An auditor or a customer asks what happened, and nobody can say. & A1, A4 & Sign-in, policy and metadata log (\ref{sec:gw}) & Enforces\\
+R3 & The model never receives a document that the person asking can't open. & The assistant shows one team another team's salaries, legal files or deals. & A3 & Two permission checks (\ref{sec:rag}) & Enforces\\
+R4 & Outside text can only fill in a fixed form. It can't add an action or authorize one. & A stranger directs your systems by email. & A2 & Reader and writer split, with form checks (\ref{sec:tools}) & Enforces\\
+R5 & An action that's hard to undo needs one person's yes to that exact action. & Money moves or records change, and it was nobody's decision. & A1, A2 & Approval tied to the action (\ref{sec:appr}) & Enforces\\
+R6 & An answer can only link to, or load from, sites you've listed. & Data leaves through a picture that nobody clicked. & A2 & Page cleaning (\ref{sec:out}) & Enforces\\\bottomrule
+\end{tabularx}\end{table*}
+
+\section{Where I would put the controls}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{arch.pdf}\caption{The layout I'd start from. Shaded boxes are the controls, with their section numbers. The application has no provider keys and no direct route to a model, an index or a business system. Email, web pages and uploads take the longer route in Figure~\ref{fig:sep}. The page cleaner runs before the browser. Redirect checks and the browser policy are extra layers, not shown.}\label{fig:arch}\end{figure*}
+In Figure~\ref{fig:arch} the model sits at the edge on purpose. It hands back text. Your own code decides whether anything happens because of it. The five controls below follow a request from the question to the answer.
+
+\subsection{Give people one good front door}\label{sec:gw}
+If the approved tool is slow or hard to get, people will use their phones, and then you control nothing. So my first control is a decent product: a single gateway, with company sign-in, that reaches every model you've approved. It gives you one place to apply policy, cap spending and switch a supplier off.
+
+It's also the last place you own before the text leaves, so it's where I'd mask names, card numbers and keys. Use the same stand-in for the same value, so ``customer 1'' is still customer 1 three paragraphs later. Keep the list that maps them back for minutes, and out of your logs. Masking misses things, though. It backs up the decision about what to send. It doesn't replace it.
+
+To help people make that decision I like three colors. Green is public. Amber is everyday internal work. Red is anything that could hurt a person, open a door or break the law, and red stays out. The idea isn't original, and that's part of its charm, since nobody needs a course to read a traffic light.
+
+You'll be asked to store every prompt ``just in case''. I'd say no. Record who called, when, for what purpose, which model and what it cost, and keep the text itself only when there's a written reason. Others recommend the same default \cite{mlflow}. An archive of everything your colleagues have ever asked is a privacy liability and a gift to whoever breaks in. Some systems do have a legal minimum, and I come back to that in Section~\ref{sec:first}.
+
+One gateway also means one very attractive target. LiteLLM, a popular open source gateway, had two separate supply-chain incidents in 2026. In March, two malicious package versions were published during the same incident \cite{litellmmar}. In October, its release pipeline was compromised and one more followed \cite{litellm}. All three were built to steal credentials. Pin exact versions, know how to replace every key in an hour, and have a plan for the day it's down.
+
+\subsection{Check permission twice}\label{sec:rag}
+The gateway controls what people send. The next risk is what the assistant fetches for them. Many assistants look up company documents before they answer \cite{rag}, often through one service account that can read everything. The person asking can't, so the search has to know who's asking.
+
+The quick way is to search first and then throw away what this person isn't allowed to see. It has two costs. Your application has already read the forbidden text, which may now be in a cache or a debug log. And the person gets a worse answer. Suppose you fetch ten passages for someone who can open one in ten. On average one is left, and about a third of the time there's nothing. In general, if a person can open a share $s$ of the relevant passages and you fetch $n$,
+\begin{equation}\text{average left}=ns,\qquad \text{chance of none}=(1-s)^{n}\label{eq:post}\end{equation}
+as long as access has nothing to do with the topic. New joiners get the weakest assistant, and nobody tells them why.
+
+So I'd put the person's groups into the search itself. That has a weakness of its own, which Descope explains well: the index holds a copy of the permissions, and a copy can be out of date \cite{descope}. Someone who lost access this morning may still match this afternoon. My answer is to do both. Filter inside the search, then check the few passages that come back against the system that owns the permissions, before the model sees them. The first check keeps the answers useful. The second one makes R3 hold, as long as the permissions themselves are right. Very large or tangled permission models need more care, and there's research on index designs for that \cite{honeybee}.
+
+Protect the index like the documents, because much of the original text can be rebuilt from the numbers stored in it \cite{morris}. And think hard before training a model on private records. Models can memorize pieces of what they were trained on \cite{carlini}, and a trained model has no access list.
+
+\subsection{Let one model read and another one write}\label{sec:tools}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{sep.pdf}\caption{The split I'd use for mail, web pages and uploads. Only the reader model sees the outside text. It has no tools, and its form is untrusted until code has checked every field. Only fields that pass go on to the writer model. Anything else goes to a person. Shaded boxes are ordinary code.}\label{fig:sep}\end{figure}
+Permissions don't help when the attack arrives inside a document the person is allowed to read. Simon Willison has written the clearest account I know of this. Give an assistant private data, text from strangers and a way to reach the outside world, and sooner or later somebody will use the third to carry off the first \cite{trifecta}. In 2023 he had already suggested keeping the model that reads risky text away from the tools \cite{dual}. CaMeL takes this much further, with rules about where each piece of data may go \cite{camel}, and there's now a useful catalog of related patterns \cite{patterns}.
+
+I'd use the plain version in Figure~\ref{fig:sep}. The first model reads the customer's email and fills in a form: an order number, a date, and a reason picked from a short list. Code then checks the form in two ways. \emph{Schema validation} asks if it has the right shape: known fields, the right types, a reason from the list. \emph{Business validation} asks if it makes sense: does this order exist, and does it belong to this customer? A second model writes the reply from the checked fields and never sees the email.
+
+The detail that matters is the short list. If the form has a free text box, the stranger's words travel through it to the second model and you've built nothing. With fixed fields, someone can still lie about a date, as people always could. They can't add a new instruction. The price is flexibility, because a request that doesn't fit the form has to go to a person.
+
+I'm also wary of using an agent when a script will do. If you can write the steps down, write them down, and call a model for the parts that need language. Anthropic's guide draws the same line between workflows and agents \cite{agents}.
+
+\subsection{A yes should mean one thing}\label{sec:appr}
+\begin{lstlisting}[language=Python,caption={One approval, one action. The digest covers every detail of the action. \texttt{claim} marks the approval as used in a single database step, so two workers can't both use it.},label=lst:appr,float=t]
+def run(action, caller, approval, now):
+    check_rights(caller, action)  # user AND agent
+    check_limits(action)     # amount, rate, scope
+    if needs_approval(action):
+        if (approval is None
+            or approval.digest != digest(action)
+            or approval.expires <= now
+            or approval.approver == caller.user
+            or not approvals.claim(approval.id)):
+            raise Denied
+    return execute(action, retry_key=action.id)
+\end{lstlisting}
+\noindent A valid form isn't permission. Before anything happens, two more questions need an answer. \emph{Authorization} asks if this person, and the agent working for them, may do this at all. \emph{Human approval} asks if someone accountable agrees to this exact action, now. Passing one check never stands in for another. A perfect form for a real order can still come from someone who isn't allowed to refund it.
+
+Only some actions need that last step: a refund, a deleted record, a changed permission. Plenty of systems have someone ``in the loop'' who clicks Approve forty times an hour. I don't count that as a control. It moves the blame to a person and leaves the risk where it was.
+
+If someone approves a refund of 140 euros, then 140 euros to that customer is what should happen, one time, within the next few minutes. Change the amount and the approval is void. The person who asked can't also be the one who approves. Listing~\ref{lst:appr} shows the order: the form has already been validated, so it checks rights, then business limits, then the approval. Microsoft's Agent Governance Toolkit has adopted a protocol along these lines \cite{adr}, and an individual Internet-Draft describes signed receipts as evidence of such an approval \cite{ietf}.
+
+This is also how I'd contain an agent that goes wrong. Give it a daily limit in money and in number of actions, checked in code, and the worst day has a known size. That's a figure a finance director can accept or refuse.
+
+The approver needs a fair chance to say no, which takes time and enough detail on the screen. Capgemini has a good list of questions for testing this \cite{capgemini}. I'd add one trick: now and then, slip in a request that ought to be refused, and see what happens.
+
+\subsection{Watch the links and pictures}\label{sec:out}
+The last control is on the way out, and it's the one that surprises people. If a chat window shows pictures, an attacker can get the model to include one whose web address contains your data. The browser fetches it, and the data has left. Nobody clicked.
+
+Willison recommended limiting which sites an answer may reach back in 2023 \cite{dual}. Where you apply the limit matters. Searching the model's raw text for bad links is tempting, and the Copilot attack got past link removal with a less common way of writing a link \cite{echoleak}. It's safer to turn the answer into a page first, then rebuild that page from a short list of things you permit \cite{nhimg}.
+
+These are four separate jobs. \emph{Cleaning} the page removes unsafe HTML. The \emph{allow list} decides which addresses may stay. \emph{Redirect checks} make sure a listed site can't pass the request to an unlisted one. A \emph{browser policy} then blocks pictures and other content from sites that aren't listed, even if the cleaner misses something. It won't reliably stop a link that someone clicks. The Copilot attack got through at the third job: it sent the data through a trusted Microsoft Teams address that fetched the attacker's site \cite{echoleak}. So I'd list only sites I'd let handle the data itself. My test in Section~\ref{sec:links} covers only the first two jobs.
+
+\section{Three small tests}\label{sec:eval}
+I wanted to see how the quick version of three controls fails, so each was tested against a more careful one. The data is made up, no AI model was involved, and the data, the attacks and the defenses all came from the same place. That makes these demonstrations. They can show that a control breaks. They can't show that one is safe, and the percentages won't match what you'd see in your own company.
+
+\subsection{Masking}\label{sec:mask}
+\begin{table}[t]\centering\small\caption{Top: share of sensitive values removed. Bottom: share of messages affected, where lower is better.}\label{tab:mask}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+Type & Count & Basic & Layered\\\midrule
+Payment card & 1,070 & 100.0\% & 100.0\%\\
+Email address & 1,934 & 90.2\% & 90.2\%\\
+IP address & 1,928 & 100.0\% & 100.0\%\\
+Person name & 3,057 & 0.0\% & 93.6\%\\
+Phone number & 2,084 & 19.9\% & 100.0\%\\
+Access token & 967 & 81.2\% & 81.2\%\\
+\midrule All values & 11,040 & 53.8\% & 94.9\%\\
+\midrule Messages still leaking & 4,985 & 66.9\% & 11.2\%
+\\Harmless messages changed & 1,015 & 100.0\% & 10.0\%\\\bottomrule
+\end{tabular*}\end{table}
+A script wrote 6,000 short messages, like support notes and log lines, with 11,040{} sensitive values in them. Some names were misspelled and some emails were written out in words, because that's what people do. The basic version used four search patterns. The layered one added a pattern for phone numbers, validity tests for cards and IP addresses, and the customer's name from the record.
+
+The basic version removed 53.8\% of the values and the layered one 94.9\% (Table~\ref{tab:mask}). It's worth knowing where that gain comes from. The phone pattern took the total to 68.9\%. The rest came from the customer record, and the test always handed over the right one. A chat window, where nobody has said which customer this is, would do worse.
+
+These are two different measures. Layered masking missed 5.1\% of the values (568 of 11,040). Those misses were spread out, so 11.2\% of the messages that held sensitive data (559 of 4,985) still leaked at least one. Access tokens didn't improve at all. Both versions let about 19\% of them through, because one key format wasn't on the list. The harmless messages were written to look like trouble, with shipment numbers as long as card numbers, so those two figures are a stress test.
+
+That's why R1 only says ``reduces''. Never let masking be the only thing between a live key and a vendor. Keep keys in a vault, where there's nothing to paste.
+
+\subsection{Search}
+\begin{figure}[t]\centering
+\begin{tikzpicture}\begin{axis}[width=\columnwidth,height=56mm,xmode=log,xmin=.009,xmax=.56,ymin=0,ymax=10.8,xtick={.01,.02,.05,.1,.2,.5},xticklabels={1\%,2\%,5\%,10\%,20\%,50\%},minor tick style={draw=none},xlabel={Share of passages the person may read ($s$)},ylabel={Permitted passages (of 10)},label style={font=\footnotesize},tick label style={font=\footnotesize},axis lines=left,ymajorgrids,grid style={gray!25},legend style={font=\fontsize{6.5}{8}\selectfont,draw=none,fill=none,at={(.5,1.02)},anchor=south,legend columns=4,column sep=3pt},legend cell align=left]
+\addplot[ac,very thick,mark=*,mark size=1.6pt] coordinates {(0.5,10.0) (0.2,10.0) (0.1,10.0) (0.05,10.0) (0.02,10.0) (0.01,10.0)};\addlegendentry{Inside}
+\addplot[black,mark=square*,mark size=1.5pt] coordinates {(0.5,10.0) (0.2,10.0) (0.1,9.99) (0.05,8.78) (0.02,3.95) (0.01,1.97)};\addlegendentry{After: 200}
+\addplot[black!65,mark=triangle*,mark size=2pt] coordinates {(0.5,10.0) (0.2,8.88) (0.1,4.99) (0.05,2.5) (0.02,0.99) (0.01,0.51)};\addlegendentry{After: 50}
+\addplot[black!45,mark=diamond*,mark size=2pt] coordinates {(0.5,5.05) (0.2,1.99) (0.1,1.0) (0.05,0.51) (0.02,0.2) (0.01,0.1)};\addlegendentry{After: 10}
+\end{axis}\end{tikzpicture}
+\caption{Permitted passages left when permission is checked inside the search, or afterwards with 10, 50 or 200 fetched. Averages over 4,000 made-up queries.}\label{fig:filter}\end{figure}
+Here 20,000 made-up passages were searched 4,000 times. Each time the person asking could open a random share of them, and the aim was ten passages.
+
+With the check afterwards, someone who could open a tenth of the material got 1.0{} passage on average from ten fetched, and nothing at all in 35.0\% of searches (Figure~\ref{fig:filter}). Equation~\ref{eq:post} predicts 34.9\%, so the test mostly confirms the arithmetic. Fetching fifty brought the average to 5.0{} and meant reading 45{} forbidden passages each time. Fetching two hundred nearly filled the ten, at the cost of reading about 180.
+
+The flat line at ten for the check inside the search isn't a discovery. This test compared every passage exactly, so ten were always found. Real vector databases take shortcuts and can miss some when the filter is strict. Real access also follows teams and topics, which can make things better or worse than random. In someone else's test with a real search library and whole sources locked per user, fetching 100 left 2.6 results out of ten at the same level of access \cite{faiss}. My arithmetic would have said ten.
+
+I didn't test speed, out-of-date permissions or the second check from Section~\ref{sec:rag}. Those are the first things I'd measure on a real index.
+
+\subsection{Links}\label{sec:links}
+\begin{table}[t]\centering\small\caption{Attempts to leak data that still worked after each filter.}\label{tab:exit}
+\begin{tabularx}{\columnwidth}{@{}Lrrr@{}}\toprule
+Kind of attempt & No filter & Patterns & Page cleaner\\\midrule
+Markdown (12) & 11 & 2 & 0\\
+Raw HTML, CSS (6) & 6 & 5 & 0\\
+Address tricks (6) & 6 & 0 & 0\\
+\midrule Total & 23{} of 24 & 7{} of 24 & 0{} of 24\\\bottomrule
+\end{tabularx}\end{table}
+The last test used 24{} sample answers, each written to send a secret to an outside site. One of them never worked, even with no filter, so 23{} were live. Two search patterns stopped most and missed 7{} (Table~\ref{tab:exit}). Five of those were raw HTML, one was a picture defined in a footnote style, and one was a link with square brackets in its label.\footnote{The answers were turned into pages with Python-Markdown, a free tool that does not block raw HTML. A stricter tool would have let fewer attempts through.} The page cleaner stopped all of them, and both filters kept the three good links in five ordinary answers.
+
+Zero out of 24{} is a small number of attacks. It isn't proof. The cleaner and the checker shared the same rule for what counts as an allowed site, so a mistake in that rule would be invisible here. No real browser was used, and browsers forgive a lot of broken HTML. The result I'd trust is the other one: a filter that looks sensible missed 7{} attempts out of 23.
+
+\section{Where I might be wrong}\label{sec:limits}
+\textbf{Models may improve faster than I expect.} If one day they can be trusted to ignore a stranger's instructions, the split in Figure~\ref{fig:sep} will look fussy. I'd be happy to delete it.
+
+\noindent\textbf{Code has bugs too.} ``Impossible'' means that nobody built a path to the bad outcome. A wrong permission or a careless allow list builds one. The advantage of code is that you can review it, test it and fix it once for everybody.
+
+\noindent\textbf{All this takes effort.} A team of five doesn't need six boxes and a policy engine. For a small team I'd settle for an approved tool, the three colors, and no agent that can spend money.
+
+\noindent\textbf{The full design is untested.} R2, R4 and R5 weren't tested here, and nobody independent has repeated the rest. I haven't measured the whole layout in a live company, so I can't tell you what it costs or saves. A few facts come from summaries and not the original studies, and the reference list says which.
+
+\section{What I would do first}\label{sec:first}
+Start with the approved tool and one page of rules, because that deals with most of the pasting. Build the gateway next. Ship the two permission checks and the page cleaner with the first feature that needs them, never as a later phase. Agents that act on their own come last, and only inside limits that somebody in the business has signed.
+
+Give each rule in Table~\ref{tab:req} an owner with a name. If nobody can say who owns R5, you don't have R5. Keep a list of every AI system with its owner, purpose and suppliers. That gives you a start on frameworks like NIST's \cite{nist}. The EU AI Act goes further for high-risk systems. Those rules now start in December 2027 for most stand-alone systems, and in August 2028 for AI built into regulated products. From then, a company using one must assign trained people to oversee it, and keep the logs it generates for at least six months \cite{art26}. Check that before you set a short retention period, and ask a lawyer. I'm not one.
+
+Treat what AI writes and what it runs on as part of your supply chain. One study found that at least 5.2\% of the packages suggested by commercial models, and 21.7\% of those from open models, didn't exist \cite{slop}. Somebody can register those names.
+
+Prompt injection is at the top of the OWASP list again this year, with agents that can do too much in third place \cite{owasp}. That's a ranking of risk categories. It isn't a count of attacks, and going by recorded incidents alone, prompt injection would fall outside the top ten \cite{owasp}. I'd still plan for it. I doubt that better wording will fix either risk. You can trust a model to be useful. You can't trust it to be a boundary, and you don't have to, if the system around it was built for the day it gets something wrong.
+
+So before you ask which model to buy, write down what must never happen. Then make it impossible in code, and let people paste, ask and experiment inside those walls. I'd like to hear where you disagree.
+
+\section*{Notes}
+\small
+\noindent\textbf{The tests.} The script \texttt{experiments.py} creates the data and repeats every measured number in Section~\ref{sec:eval}.\par\vspace{2pt}
+\noindent\textbf{Use of AI.} I used Claude, an AI model made by Anthropic, to help draft this article and to build and run the tests. The views are mine, and so is the responsibility for them.\par\vspace{2pt}
+\noindent\textbf{Interest to declare.} I'm the author of a book on the same subject, \textit{Safe to Paste?}
+\normalsize
+
+\balance
+\begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{1.5pt}
+\bibitem{kpmg} KPMG and University of Melbourne. Global study of trust in AI, 2025. Figures as summarized in: Jazz Security, ``How often employees paste sensitive data into AI tools.'' \url{https://jazz.security/dlp-explained/dlp-basics/how-often-employees-paste-sensitive-data-into-ai-tools/}
+\bibitem{greshake} K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, and M. Fritz. Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. In \textit{Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec)}, pages 79--90, 2023. arXiv:2302.12173.
+\bibitem{echoleak} P. Reddy and A. S. Gujral. EchoLeak: The first real-world zero-click prompt injection exploit in a production LLM system. arXiv:2509.10540, 2025.
+\bibitem{ipkat} The IPKat. AI in the patent industry: Have you read the terms and conditions? November 2026. \url{https://ipkitten.blogspot.com/2026/11/ai-in-patent-industry-have-you-read.html}
+\bibitem{chromium} The Chromium Project. LLM security guidelines. \url{https://chromium.googlesource.com/chromium/src.git/+show/fafff21/docs/security/llm-security-guidelines.md}
+\bibitem{zverev} E. Zverev, S. Abdelnabi, S. Tabesh, M. Fritz, and C. H. Lampert. Can LLMs separate instructions from data? And what do we even mean by that? In \textit{ICLR}, 2025. arXiv:2403.06833.
+\bibitem{mlflow} MLflow. Engineers: Metadata first LLM retention and 30--90 day rules. \url{https://mlflow.org/articles/data-retention-llm/}
+\bibitem{litellmmar} LiteLLM. Security: Malicious \texttt{litellm\_init.pth} in litellm 1.82.8. GitHub issue 24518, March 2026. \url{https://github.com/BerriAI/litellm/issues/24518}
+\bibitem{litellm} Help Net Security. LiteLLM hit by second supply chain attack this year, users urged to rotate credentials. 22 October 2026. \url{https://www.helpnetsecurity.com/2026/10/22/litellm-compromised-supply-chain-attack-pypi-docker/}
+\bibitem{rag} P. Lewis et al. Retrieval-augmented generation for knowledge-intensive NLP tasks. In \textit{Advances in Neural Information Processing Systems 33}, 2020. arXiv:2005.11401.
+\bibitem{descope} Descope. ReBAC for RAG pipelines. \url{https://www.descope.com/blog/post/rebac-rag}
+\bibitem{honeybee} H. Zhong, M. Lentz, N. Narodytska, A. Szekeres, and K. Rong. HoneyBee: Efficient role-based access control for vector databases via dynamic partitioning. \textit{Proc. ACM Manag. Data}, 4(1), 2026. arXiv:2505.01538.
+\bibitem{morris} J. X. Morris, V. Kuleshov, V. Shmatikov, and A. M. Rush. Text embeddings reveal (almost) as much as text. In \textit{Proc. EMNLP}, pages 12448--12460, 2023. doi:10.18653/v1/2023.emnlp-main.765.
+\bibitem{carlini} N. Carlini et al. Extracting training data from large language models. In \textit{30th USENIX Security Symposium}, pages 2633--2650, 2021.
+\bibitem{trifecta} S. Willison. The lethal trifecta for AI agents: private data, untrusted content, and external communication. 16 June 2025. \url{https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/}
+\bibitem{dual} S. Willison. The dual LLM pattern for building AI assistants that can resist prompt injection. 25 April 2023. \url{https://simonwillison.net/2023/Apr/25/dual-llm-pattern/}
+\bibitem{camel} E. Debenedetti et al. Defeating prompt injections by design. arXiv:2503.18813, 2025.
+\bibitem{patterns} L. Beurer-Kellner et al. Design patterns for securing LLM agents against prompt injections. arXiv:2506.08837, 2025.
+\bibitem{agents} Anthropic. Building effective agents. \url{https://www.anthropic.com/engineering/building-effective-agents}
+\bibitem{adr} Microsoft Agent Governance Toolkit. ADR 0030: Use an action-bound, fail-closed approval protocol. June 2026. \url{https://microsoft.github.io/agent-governance-toolkit/adr/0030-action-bound-approval-protocol/}
+\bibitem{ietf} I. Schrock. Authorization receipts for high-risk agent actions. Individual Internet-Draft draft-schrock-ep-authorization-receipts-13, September 2026. \url{https://datatracker.ietf.org/doc/html/draft-schrock-ep-authorization-receipts-13}
+\bibitem{capgemini} Capgemini. Human in the loop, or human clicks approve? \url{https://www.capgemini.com/insights/expert-perspectives/human-in-the-loop-or-human-clicks-approve/}
+\bibitem{nhimg} NHI Management Group. Markdown rendering security guide. \url{https://nhimg.org/markdown-rendering-security-guide}
+\bibitem{faiss} Towards AI. Bridgewater's AI analyst talk: Search-then-filter dropped 7 of 10 results in my test. \url{https://pub.towardsai.net/bridgewaters-ai-analyst-talk-search-then-filter-dropped-7-of-10-results-in-my-test-e6ef297e7053}
+\bibitem{nist} National Institute of Standards and Technology. AI Risk Management Framework. \url{https://www.nist.gov/itl/ai-risk-management-framework}
+\bibitem{art26} Regulation (EU) 2024/1689 (AI Act), Article 26, with the start dates changed by Regulation (EU) 2026/1744. \url{https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-26} and \url{https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ\%3AL_202601744}
+\bibitem{slop} J. Spracklen et al. We have a package for you! A comprehensive analysis of package hallucinations by code generating LLMs. In \textit{34th USENIX Security Symposium}, 2025.
+\bibitem{owasp} OWASP GenAI Security Project. OWASP GenAI LLM Top 10 2026. August 2026. \url{https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/} Ranking and incident data also summarized by the Cloud Security Alliance, 21 October 2026. \url{https://cloudsecurityalliance.org/blog/2026/10/21/the-owasp-top-10-for-llm-applications-2026-what-changed-and-why-it-matters}
+\end{thebibliography}
+\end{document}
