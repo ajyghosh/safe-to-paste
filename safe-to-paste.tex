@@ -1,9 +1,9 @@
 \documentclass[10pt,twocolumn,a4paper]{article}
 \usepackage[a4paper,top=23mm,bottom=22mm,left=17.5mm,right=17.5mm,columnsep=7mm,headheight=12pt,headsep=7mm]{geometry}
 \usepackage{fontspec}
-\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
-\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,Scale=.92]
-\setmonofont{DejaVuSansMono.ttf}[Scale=.74]
+\setmainfont{Noto Serif}
+\setsansfont{Noto Sans}[Scale=.92]
+\setmonofont{DejaVu Sans Mono}[Scale=.74]
 \usepackage{microtype,booktabs,tabularx,array,graphicx,caption,titlesec,enumitem,fancyhdr,stfloats,balance,amsmath,pgfplots,listings,cite,xcolor}
 \pgfplotsset{compat=1.17}
 \definecolor{ac}{HTML}{1F4E79}
@@ -43,7 +43,7 @@ Paste a stack trace into a chat window and you'll probably have a fix before you
 
 It would be easy to blame the person who pasted. I don't. In a survey of 32,352 employees in 47 countries, 48\% of those who use AI at work said they had put company information into a public AI tool \cite{kpmg}. When close to half of your users do something, you have a design problem.
 
-The second problem gets less attention. An assistant that reads your email also reads whatever strangers send you. Researchers showed in 2023 that text planted in a web page or message could steer real products \cite{greshake}. In 2025 a flaw was disclosed in Microsoft 365 Copilot that let one crafted email pull out internal data, with no click from the user \cite{echoleak}. It got past a filter built to catch exactly that kind of attack. Microsoft fixed it, and the researchers found no sign that it had been used against customers.
+The second problem gets less attention. An assistant that reads your email also reads whatever strangers send you. Researchers showed in 2023 that text planted in a web page or message could steer real products \cite{greshake}. In 2025 a flaw was disclosed in Microsoft 365 Copilot that let one crafted email pull out internal data, with no click from the user \cite{echoleak}. It got past a filter built to catch exactly that kind of attack. Microsoft patched the vulnerability; the researchers reported no evidence that it had been exploited in customer environments.
 
 Both problems lead me to the same rule. \textbf{Decide what must never happen, and make it impossible in code.} Training, policies and careful prompts are worth having. They lower the odds. They can't be the boundary, because each of them depends on a person or a model choosing to behave.
 
@@ -72,7 +72,7 @@ R2 & Every call has a named caller, a purpose and a policy version. & An auditor
 R3 & The model never receives a document that the person asking can't open. & The assistant shows one team another team's salaries, legal files or deals. & A3 & Two permission checks (\ref{sec:rag}) & Enforces\\
 R4 & Outside text can only fill in a fixed form. It can't add an action or authorize one. & A stranger directs your systems by email. & A2 & Reader and writer split, with form checks (\ref{sec:tools}) & Enforces\\
 R5 & An action that's hard to undo needs one person's yes to that exact action. & Money moves or records change, and it was nobody's decision. & A1, A2 & Approval tied to the action (\ref{sec:appr}) & Enforces\\
-R6 & An answer can only link to, or load from, sites you've listed. & Data leaves through a picture that nobody clicked. & A2 & Page reconstruction, URL allow-list, redirect validation and browser policy (\ref{sec:out}) & Enforces\\\bottomrule
+R6 & An answer can only automatically load content from approved sites; user-initiated navigation is governed separately. & Data leaves through a picture that nobody clicked. & A2 & Page reconstruction, URL allow-list, redirect validation and browser policy (\ref{sec:out}) & Enforces\\\bottomrule
 \end{tabularx}\end{table*}
 
 \section{Where I would put the controls}
@@ -93,9 +93,9 @@ One gateway also means one very attractive target. LiteLLM, a popular open-sourc
 \subsection{Check permission twice}\label{sec:rag}
 The gateway controls what people send. The next risk is what the assistant fetches for them. Many assistants look up company documents before they answer \cite{rag}, often through one service account that can read everything. The person asking can't, so the search has to know who's asking.
 
-The quick way is to search first and then throw away what this person isn't allowed to see. It has two costs. Your application has already read the forbidden text, which may now be in a cache or a debug log. And the person gets a worse answer. Suppose you fetch ten passages for someone who can open one in ten. On average one is left, and about a third of the time there's nothing. In general, if a person can open a share $s$ of the relevant passages and you fetch $n$,
+The quick way is to search first and then throw away what this person isn't allowed to see. It has two costs. Your application has already read the forbidden text, which may now be in a cache or a debug log. And the person gets a worse answer. Suppose you fetch ten passages for someone who can open one in ten. On average one is left, and about a third of the time there's nothing. Suppose a person can access a share $s$ of the relevant passages and the search fetches $n$. If access is unrelated to the topic and passages are sampled independently (a reasonable approximation for a large corpus), then:
 \begin{equation}\text{average left}=ns,\qquad \text{chance of none}=(1-s)^{n}\label{eq:post}\end{equation}
-as long as access has nothing to do with the topic. New joiners get the weakest assistant, and nobody tells them why.
+New joiners get the weakest assistant, and nobody tells them why.
 
 So I'd put the person's groups into the search itself. That has a weakness of its own, which Descope explains well: the index holds a copy of the permissions, and a copy can be out of date \cite{descope}. Someone who lost access this morning may still match this afternoon. My answer is to do both. Filter inside the search, then check the few passages that come back against the system that owns the permissions, before the model sees them. The first check keeps the answers useful. The second one makes R3 hold, as long as the permissions themselves are right. Very large or tangled permission models need more care, and there's research on index designs for that \cite{honeybee}.
 
@@ -125,7 +125,9 @@ def run(action, caller, approval, now):
             raise Denied
     return execute(action, retry_key=action.id)
 \end{lstlisting}
-\noindent A valid form isn't permission. Before anything happens, two more questions need an answer. \emph{Authorization} asks if this person, and the agent working for them, may do this at all. \emph{Human approval} asks if someone accountable agrees to this exact action, now. Passing one check never stands in for another. A perfect form for a real order can still come from someone who isn't allowed to refund it.
+\noindent This is an illustrative sequence, not a complete production protocol. In production, authenticate the approver and verify their authority. Bind the approval to the caller, agent, target, parameters and policy version. Make approval consumption single-use and coordinate it with execution through an idempotent transaction or an equivalent protocol; a database claim alone does not guarantee exactly-once execution.
+
+A valid form isn't permission. Before anything happens, two more questions need an answer. \emph{Authorization} asks if this person, and the agent working for them, may do this at all. \emph{Human approval} asks if someone accountable agrees to this exact action, now. Passing one check never stands in for another. A perfect form for a real order can still come from someone who isn't allowed to refund it.
 
 Only some actions need that last step: a refund, a deleted record, a changed permission. Plenty of systems have someone ``in the loop'' who clicks Approve forty times an hour. I don't count that as a control. It moves the blame to a person and leaves the risk where it was.
 
@@ -140,10 +142,10 @@ The last control is on the way out, and it's the one that surprises people. If a
 
 Willison recommended limiting which sites an answer may reach back in 2023 \cite{dual}. Where you apply the limit matters. Searching the model's raw text for bad links is tempting, and the Copilot attack got past link removal with a less common way of writing a link \cite{echoleak}. It's safer to turn the answer into a page first, then rebuild that page from a short list of things you permit \cite{nhimg}.
 
-These are four separate jobs. \emph{Cleaning} the page removes unsafe HTML. The \emph{allow-list} decides which addresses may stay. \emph{Redirect checks} make sure a listed site can't pass the request to an unlisted one. A \emph{browser policy} then blocks pictures and other content from sites that aren't listed, even if the cleaner misses something. It won't reliably stop a link that someone clicks. The Copilot attack got through at the third job: it sent the data through a trusted Microsoft Teams address that fetched the attacker's site \cite{echoleak}. So I'd list only sites I'd let handle the data itself. My test in Section~\ref{sec:links} covers only the first two jobs.
+These are four separate jobs. \emph{Cleaning} the page removes unsafe HTML. The \emph{allow-list} decides which addresses may stay. \emph{Redirect checks} make sure a listed site can't pass the request to an unlisted one. A \emph{browser policy} then blocks pictures and other content from sites that aren't listed, even if the cleaner misses something. It won't reliably stop a link that someone clicks. Treat user-initiated navigation as a separate browser-policy and user-protection problem; R6 here covers automatic content loads. The Copilot attack got through at the third job: it sent the data through a trusted Microsoft Teams address that fetched the attacker's site \cite{echoleak}. So I'd list only sites I'd let handle the data itself. My test in Section~\ref{sec:links} covers only the first two jobs.
 
 \section{Three small tests}\label{sec:eval}
-I wanted to see how the quick version of three controls fails, so each was tested against a more careful one. The data is made up, no AI model was involved, and the data, the attacks and the defenses all came from the same place. That makes these demonstrations. They can show that a control breaks. They can't show that one is safe, and the percentages won't match what you'd see in your own company.
+I wanted to see how the quick version of three controls fails, so each was tested against a more careful one. The data are synthetic, no AI model was involved, and the data, the attacks and the defenses all came from the same place. That makes these demonstrations. They can show that a control breaks. They can't show that one is safe, and the percentages won't match what you'd see in your own company.
 
 \subsection{Masking}\label{sec:mask}
 \begin{table}[t]\centering\small\caption{Top: share of sensitive values removed. Bottom: share of messages affected, where lower is better.}\label{tab:mask}
@@ -180,22 +182,22 @@ Here 20,000 made-up passages were searched 4,000 times. Each time the person ask
 
 With the check afterwards, someone who could open a tenth of the material got 1.0{} passage on average from ten fetched, and nothing at all in 35.0\% of searches (Figure~\ref{fig:filter}). Equation~\ref{eq:post} predicts 34.9\%, so the test mostly confirms the arithmetic. Fetching fifty brought the average to 5.0{} and meant reading 45{} forbidden passages each time. Fetching two hundred nearly filled the ten, at the cost of reading about 180.
 
-The flat line at ten for the check inside the search isn't a discovery. This test compared every passage exactly, so ten were always found. The in-search result represents an idealized upper bound, not a realistic vector-search benchmark. It assumes exact evaluation of all passages and does not account for approximate nearest-neighbor search or retrieval-ranking errors. Real vector databases take shortcuts and can miss some when the filter is strict. Real access also follows teams and topics, which can make things better or worse than random. In someone else's test with a real search library and whole sources locked per user, fetching 100 left 2.6 results out of ten at the same level of access \cite{faiss}. My arithmetic would have said ten.
+The flat line at ten for the check inside the search isn't a discovery. This test compared every passage exactly, so ten were always found. The in-search result represents an idealized upper bound, not a realistic vector-search benchmark. It assumes exact evaluation of all passages and does not account for approximate nearest-neighbor search or retrieval-ranking errors. Real vector databases take shortcuts and can miss some when the filter is strict. Real access also follows teams and topics, which can make things better or worse than random. In a practitioner-reported test using a real search library and whole sources locked per user, fetching 100 left 2.6 results out of ten at the same level of access \cite{faiss}. My arithmetic would have said ten.
 
 I didn't test speed, out-of-date permissions or the second check from Section~\ref{sec:rag}. Those are the first things I'd measure on a real index.
 
 \subsection{Links}\label{sec:links}
-\begin{table}[t]\centering\small\caption{Attempts to leak data that still worked after each filter.}\label{tab:exit}
+\begin{table}[t]\centering\small\caption{Attempts to leak data that still worked after each filter. One of 24 samples was ineffective even without filtering; filtered results use the 23 viable attempts.}\label{tab:exit}
 \begin{tabularx}{\columnwidth}{@{}Lrrr@{}}\toprule
 Kind of attempt & No filter & Patterns & Page cleaner\\\midrule
 Markdown (12) & 11 & 2 & 0\\
 Raw HTML, CSS (6) & 6 & 5 & 0\\
 Address tricks (6) & 6 & 0 & 0\\
-\midrule Total & 23{} of 24 & 7{} of 24 & 0{} of 24\\\bottomrule
+\midrule Total & 23 of 24 & 7 of 23 & 0 of 23\\\bottomrule
 \end{tabularx}\end{table}
-The last test used 24{} sample answers, each written to send a secret to an outside site. One of them never worked, even with no filter, so 23{} were live. Two search patterns stopped most and missed 7{} (Table~\ref{tab:exit}). Five of those were raw HTML, one was a picture defined in a footnote style, and one was a link with square brackets in its label.\footnote{The answers were turned into pages with Python-Markdown, a free tool that does not block raw HTML. A stricter tool would have let fewer attempts through.} The page cleaner stopped all of them, and both filters kept the three good links in five ordinary answers.
+The last test used 24 sample answers, each written to send a secret to an outside site. One never worked even without filtering, leaving 23 viable attempts. Two search patterns stopped most and missed 7 of those 23 (Table~\ref{tab:exit}). Five of those were raw HTML, one was a picture defined in a footnote style, and one was a link with square brackets in its label.\footnote{The answers were turned into pages with Python-Markdown, a free tool that does not block raw HTML. A stricter tool would have let fewer attempts through.} The page cleaner stopped all of them, and both filters kept the three good links in five ordinary answers.
 
-Zero out of 24{} is a small number of attacks. It isn't proof. The cleaner and the checker shared the same rule for what counts as an allowed site, so a mistake in that rule would be invisible here. No real browser was used, and browsers forgive a lot of broken HTML. The result I'd trust is the other one: a filter that looks sensible missed 7{} attempts out of 23.
+Zero out of 23 viable attempts is a small test. It isn't proof. The cleaner and the checker shared the same rule for what counts as an allowed site, so a mistake in that rule would be invisible here. No real browser was used, and browsers forgive a lot of broken HTML. The result I'd trust is the other one: a filter that looks sensible missed 7{} attempts out of 23.
 
 \section{Where I might be wrong}\label{sec:limits}
 \textbf{Models may improve faster than I expect.} If one day they can be trusted to ignore a stranger's instructions, the split in Figure~\ref{fig:sep} will look fussy. I'd be happy to delete it.
@@ -211,7 +213,7 @@ Start with the approved tool and one page of rules, because that deals with most
 
 Give each rule in Table~\ref{tab:req} an owner with a name. If nobody can say who owns R5, you don't have R5. Keep a list of every AI system with its owner, purpose and suppliers. That gives you a start on frameworks like NIST's \cite{nist}.
 
-The EU AI Act goes further for high-risk systems. Under the amended timetable, the relevant rules apply from December 2027 to systems classified as high-risk under Article 6(2) and Annex III, and from August 2028 to systems classified under Article 6(1) and Annex I. For deployers of high-risk systems, Article 26 requires human oversight by people with the necessary competence, training and authority, and retention of automatically generated logs under the deployer's control for at least six months, subject to applicable legal exceptions \cite{art26}. Check this before setting a short retention period, and ask a lawyer. I'm not one.
+The EU AI Act goes further for high-risk systems. Under the amended timetable, Chapter III, Sections 1–3 (except Article 6(5)) apply from 2 December 2027 to systems classified as high-risk under Article 6(2) and Annex III, and from 2 August 2028 to systems classified under Article 6(1) and Annex I. For deployers of high-risk systems, Article 26 requires human oversight by people with the necessary competence, training and authority, and retention of automatically generated logs under the deployer's control for at least six months, subject to applicable legal exceptions \cite{art26}. Check this before setting a short retention period, and ask a lawyer. I'm not one.
 
 Treat what AI writes and what it runs on as part of your supply chain. One study found that at least 5.2\% of the packages suggested by commercial models, and 21.7\% of those from open models, didn't exist \cite{slop}. Somebody can register those names.
 
@@ -226,7 +228,7 @@ So before you ask which model to buy, write down what must never happen. Then ma
 \noindent\textbf{Interest to declare.} I'm the author of a book on the same subject, \textit{Safe to Paste?}
 \normalsize
 
-\balance
+\clearpage
 \begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{1.5pt}
 \bibitem{kpmg} N. Gillespie, S. Lockey, T. Ward, A. Macdade, and G. Hassed. Trust, attitudes and use of artificial intelligence: A global study 2025. The University of Melbourne and KPMG, 2025, page 75. doi:10.26188/28822919.
 \bibitem{greshake} K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, and M. Fritz. Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. In \textit{Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec)}, pages 79--90, 2023. arXiv:2302.12173.
