@@ -41,7 +41,7 @@
 \section{Why I'm writing this}
 Paste a stack trace into a chat window and you'll probably have a fix before your coffee cools. I understand why people do it. What bothers me is the conversation a day later, when somebody spots customer emails in that trace and asks where they went. Usually nobody in the room knows.
 
-It would be easy to blame the person who pasted. I don't. In a survey of 32,352 employees in 47 countries, 48\% of those who use AI at work said they had put company information into a public AI tool at least once \cite{kpmg}. When close to half of your users do something, you have a design problem.
+It would be easy to blame the person who pasted. I don't. In a survey of 32,352 employees in 47 countries, 48\% of those who use AI at work said they had put company information into a public AI tool \cite{kpmg}. When close to half of your users do something, you have a design problem.
 
 The second problem gets less attention. An assistant that reads your email also reads whatever strangers send you. Researchers showed in 2023 that text planted in a web page or message could steer real products \cite{greshake}. In 2025 a flaw was disclosed in Microsoft 365 Copilot that let one crafted email pull out internal data, with no click from the user \cite{echoleak}. It got past a filter built to catch exactly that kind of attack. Microsoft fixed it, and the researchers found no sign that it had been used against customers.
 
@@ -72,7 +72,7 @@ R2 & Every call has a named caller, a purpose and a policy version. & An auditor
 R3 & The model never receives a document that the person asking can't open. & The assistant shows one team another team's salaries, legal files or deals. & A3 & Two permission checks (\ref{sec:rag}) & Enforces\\
 R4 & Outside text can only fill in a fixed form. It can't add an action or authorize one. & A stranger directs your systems by email. & A2 & Reader and writer split, with form checks (\ref{sec:tools}) & Enforces\\
 R5 & An action that's hard to undo needs one person's yes to that exact action. & Money moves or records change, and it was nobody's decision. & A1, A2 & Approval tied to the action (\ref{sec:appr}) & Enforces\\
-R6 & An answer can only link to, or load from, sites you've listed. & Data leaves through a picture that nobody clicked. & A2 & Page cleaning (\ref{sec:out}) & Enforces\\\bottomrule
+R6 & An answer can only link to, or load from, sites you've listed. & Data leaves through a picture that nobody clicked. & A2 & Page reconstruction, URL allow-list, redirect validation and browser policy (\ref{sec:out}) & Enforces\\\bottomrule
 \end{tabularx}\end{table*}
 
 \section{Where I would put the controls}
@@ -88,7 +88,7 @@ To help people make that decision I like three colors. Green is public. Amber is
 
 You'll be asked to store every prompt ``just in case''. I'd say no. Record who called, when, for what purpose, which model and what it cost, and keep the text itself only when there's a written reason. Others recommend the same default \cite{mlflow}. An archive of everything your colleagues have ever asked is a privacy liability and a gift to whoever breaks in. Some systems do have a legal minimum, and I come back to that in Section~\ref{sec:first}.
 
-One gateway also means one very attractive target. LiteLLM, a popular open source gateway, had two separate supply-chain incidents in 2026. In March, two malicious package versions were published during the same incident \cite{litellmmar}. In October, its release pipeline was compromised and one more followed \cite{litellm}. All three were built to steal credentials. Pin exact versions, know how to replace every key in an hour, and have a plan for the day it's down.
+One gateway also means one very attractive target. LiteLLM, a popular open-source gateway, had two separate supply-chain incidents in 2026. In March, two malicious package versions were published during one supply-chain incident \cite{litellmmar}. In October, a separate compromise of its release pipeline led to another malicious release \cite{litellm}. Both incidents involved malware designed to steal credentials. Pin exact versions, know how to replace every key in an hour, and have a plan for the day it's down.
 
 \subsection{Check permission twice}\label{sec:rag}
 The gateway controls what people send. The next risk is what the assistant fetches for them. Many assistants look up company documents before they answer \cite{rag}, often through one service account that can read everything. The person asking can't, so the search has to know who's asking.
@@ -140,7 +140,7 @@ The last control is on the way out, and it's the one that surprises people. If a
 
 Willison recommended limiting which sites an answer may reach back in 2023 \cite{dual}. Where you apply the limit matters. Searching the model's raw text for bad links is tempting, and the Copilot attack got past link removal with a less common way of writing a link \cite{echoleak}. It's safer to turn the answer into a page first, then rebuild that page from a short list of things you permit \cite{nhimg}.
 
-These are four separate jobs. \emph{Cleaning} the page removes unsafe HTML. The \emph{allow list} decides which addresses may stay. \emph{Redirect checks} make sure a listed site can't pass the request to an unlisted one. A \emph{browser policy} then blocks pictures and other content from sites that aren't listed, even if the cleaner misses something. It won't reliably stop a link that someone clicks. The Copilot attack got through at the third job: it sent the data through a trusted Microsoft Teams address that fetched the attacker's site \cite{echoleak}. So I'd list only sites I'd let handle the data itself. My test in Section~\ref{sec:links} covers only the first two jobs.
+These are four separate jobs. \emph{Cleaning} the page removes unsafe HTML. The \emph{allow-list} decides which addresses may stay. \emph{Redirect checks} make sure a listed site can't pass the request to an unlisted one. A \emph{browser policy} then blocks pictures and other content from sites that aren't listed, even if the cleaner misses something. It won't reliably stop a link that someone clicks. The Copilot attack got through at the third job: it sent the data through a trusted Microsoft Teams address that fetched the attacker's site \cite{echoleak}. So I'd list only sites I'd let handle the data itself. My test in Section~\ref{sec:links} covers only the first two jobs.
 
 \section{Three small tests}\label{sec:eval}
 I wanted to see how the quick version of three controls fails, so each was tested against a more careful one. The data is made up, no AI model was involved, and the data, the attacks and the defenses all came from the same place. That makes these demonstrations. They can show that a control breaks. They can't show that one is safe, and the percentages won't match what you'd see in your own company.
@@ -180,7 +180,7 @@ Here 20,000 made-up passages were searched 4,000 times. Each time the person ask
 
 With the check afterwards, someone who could open a tenth of the material got 1.0{} passage on average from ten fetched, and nothing at all in 35.0\% of searches (Figure~\ref{fig:filter}). Equation~\ref{eq:post} predicts 34.9\%, so the test mostly confirms the arithmetic. Fetching fifty brought the average to 5.0{} and meant reading 45{} forbidden passages each time. Fetching two hundred nearly filled the ten, at the cost of reading about 180.
 
-The flat line at ten for the check inside the search isn't a discovery. This test compared every passage exactly, so ten were always found. Real vector databases take shortcuts and can miss some when the filter is strict. Real access also follows teams and topics, which can make things better or worse than random. In someone else's test with a real search library and whole sources locked per user, fetching 100 left 2.6 results out of ten at the same level of access \cite{faiss}. My arithmetic would have said ten.
+The flat line at ten for the check inside the search isn't a discovery. This test compared every passage exactly, so ten were always found. The in-search result represents an idealized upper bound, not a realistic vector-search benchmark. It assumes exact evaluation of all passages and does not account for approximate nearest-neighbor search or retrieval-ranking errors. Real vector databases take shortcuts and can miss some when the filter is strict. Real access also follows teams and topics, which can make things better or worse than random. In someone else's test with a real search library and whole sources locked per user, fetching 100 left 2.6 results out of ten at the same level of access \cite{faiss}. My arithmetic would have said ten.
 
 I didn't test speed, out-of-date permissions or the second check from Section~\ref{sec:rag}. Those are the first things I'd measure on a real index.
 
@@ -200,20 +200,22 @@ Zero out of 24{} is a small number of attacks. It isn't proof. The cleaner and t
 \section{Where I might be wrong}\label{sec:limits}
 \textbf{Models may improve faster than I expect.} If one day they can be trusted to ignore a stranger's instructions, the split in Figure~\ref{fig:sep} will look fussy. I'd be happy to delete it.
 
-\noindent\textbf{Code has bugs too.} ``Impossible'' means that nobody built a path to the bad outcome. A wrong permission or a careless allow list builds one. The advantage of code is that you can review it, test it and fix it once for everybody.
+\noindent\textbf{Code has bugs too.} ``Impossible'' means that nobody built a path to the bad outcome. A wrong permission or a careless allow-list builds one. The advantage of code is that you can review it, test it and fix it once for everybody.
 
 \noindent\textbf{All this takes effort.} A team of five doesn't need six boxes and a policy engine. For a small team I'd settle for an approved tool, the three colors, and no agent that can spend money.
 
-\noindent\textbf{The full design is untested.} R2, R4 and R5 weren't tested here, and nobody independent has repeated the rest. I haven't measured the whole layout in a live company, so I can't tell you what it costs or saves. A few facts come from summaries and not the original studies, and the reference list says which.
+\noindent\textbf{The full design is untested.} R2, R4 and R5 weren't tested here, and nobody independent has repeated the rest. I haven't measured the whole layout in a live company, so I can't tell you what it costs or saves. The point about OWASP's incident data comes from a summary and not the original report, and the reference list says so.
 
 \section{What I would do first}\label{sec:first}
 Start with the approved tool and one page of rules, because that deals with most of the pasting. Build the gateway next. Ship the two permission checks and the page cleaner with the first feature that needs them, never as a later phase. Agents that act on their own come last, and only inside limits that somebody in the business has signed.
 
-Give each rule in Table~\ref{tab:req} an owner with a name. If nobody can say who owns R5, you don't have R5. Keep a list of every AI system with its owner, purpose and suppliers. That gives you a start on frameworks like NIST's \cite{nist}. The EU AI Act goes further for high-risk systems. Those rules now start in December 2027 for most stand-alone systems, and in August 2028 for AI built into regulated products. From then, a company using one must assign trained people to oversee it, and keep the logs it generates for at least six months \cite{art26}. Check that before you set a short retention period, and ask a lawyer. I'm not one.
+Give each rule in Table~\ref{tab:req} an owner with a name. If nobody can say who owns R5, you don't have R5. Keep a list of every AI system with its owner, purpose and suppliers. That gives you a start on frameworks like NIST's \cite{nist}.
+
+The EU AI Act goes further for high-risk systems. Under the amended timetable, the relevant rules apply from December 2027 to systems classified as high-risk under Article 6(2) and Annex III, and from August 2028 to systems classified under Article 6(1) and Annex I. For deployers of high-risk systems, Article 26 requires human oversight by people with the necessary competence, training and authority, and retention of automatically generated logs under the deployer's control for at least six months, subject to applicable legal exceptions \cite{art26}. Check this before setting a short retention period, and ask a lawyer. I'm not one.
 
 Treat what AI writes and what it runs on as part of your supply chain. One study found that at least 5.2\% of the packages suggested by commercial models, and 21.7\% of those from open models, didn't exist \cite{slop}. Somebody can register those names.
 
-Prompt injection is at the top of the OWASP list again this year, with agents that can do too much in third place \cite{owasp}. That's a ranking of risk categories. It isn't a count of attacks, and going by recorded incidents alone, prompt injection would fall outside the top ten \cite{owasp}. I'd still plan for it. I doubt that better wording will fix either risk. You can trust a model to be useful. You can't trust it to be a boundary, and you don't have to, if the system around it was built for the day it gets something wrong.
+Prompt injection remains the top-ranked risk in the OWASP 2026 LLM Top 10, with Excessive Agency in third place \cite{owasp}. That's a ranking of risk categories. It isn't a count of attacks, and going by recorded incidents alone, prompt injection would fall outside the top ten \cite{owasp}. I'd still plan for it. I doubt that better wording will fix either risk. You can trust a model to be useful. You can't trust it to be a boundary, and you don't have to, if the system around it was built for the day it gets something wrong.
 
 So before you ask which model to buy, write down what must never happen. Then make it impossible in code, and let people paste, ask and experiment inside those walls. I'd like to hear where you disagree.
 
@@ -226,15 +228,15 @@ So before you ask which model to buy, write down what must never happen. Then ma
 
 \balance
 \begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{1.5pt}
-\bibitem{kpmg} KPMG and University of Melbourne. Global study of trust in AI, 2025. Figures as summarized in: Jazz Security, ``How often employees paste sensitive data into AI tools.'' \url{https://jazz.security/dlp-explained/dlp-basics/how-often-employees-paste-sensitive-data-into-ai-tools/}
+\bibitem{kpmg} N. Gillespie, S. Lockey, T. Ward, A. Macdade, and G. Hassed. Trust, attitudes and use of artificial intelligence: A global study 2025. The University of Melbourne and KPMG, 2025, page 75. doi:10.26188/28822919.
 \bibitem{greshake} K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, and M. Fritz. Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. In \textit{Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec)}, pages 79--90, 2023. arXiv:2302.12173.
 \bibitem{echoleak} P. Reddy and A. S. Gujral. EchoLeak: The first real-world zero-click prompt injection exploit in a production LLM system. arXiv:2509.10540, 2025.
 \bibitem{ipkat} The IPKat. AI in the patent industry: Have you read the terms and conditions? November 2026. \url{https://ipkitten.blogspot.com/2026/11/ai-in-patent-industry-have-you-read.html}
 \bibitem{chromium} The Chromium Project. LLM security guidelines. \url{https://chromium.googlesource.com/chromium/src.git/+show/fafff21/docs/security/llm-security-guidelines.md}
 \bibitem{zverev} E. Zverev, S. Abdelnabi, S. Tabesh, M. Fritz, and C. H. Lampert. Can LLMs separate instructions from data? And what do we even mean by that? In \textit{ICLR}, 2025. arXiv:2403.06833.
 \bibitem{mlflow} MLflow. Engineers: Metadata first LLM retention and 30--90 day rules. \url{https://mlflow.org/articles/data-retention-llm/}
-\bibitem{litellmmar} LiteLLM. Security: Malicious \texttt{litellm\_init.pth} in litellm 1.82.8. GitHub issue 24518, March 2026. \url{https://github.com/BerriAI/litellm/issues/24518}
-\bibitem{litellm} Help Net Security. LiteLLM hit by second supply chain attack this year, users urged to rotate credentials. 22 October 2026. \url{https://www.helpnetsecurity.com/2026/10/22/litellm-compromised-supply-chain-attack-pypi-docker/}
+\bibitem{litellmmar} LiteLLM. Security update: Suspected supply chain incident. 24 March 2026, updated 30 March 2026. \url{https://docs.litellm.ai/blog/security-update-march-2026}
+\bibitem{litellm} LiteLLM. The attack chain behind the v1.107.0 LiteLLM release. 23 October 2026. \url{https://docs.litellm.ai/blog/security-incident-oct-21-2026-attack-chain} First incident report, 21 October 2026: \url{https://docs.litellm.ai/blog/security-incident-oct-21-2026}
 \bibitem{rag} P. Lewis et al. Retrieval-augmented generation for knowledge-intensive NLP tasks. In \textit{Advances in Neural Information Processing Systems 33}, 2020. arXiv:2005.11401.
 \bibitem{descope} Descope. ReBAC for RAG pipelines. \url{https://www.descope.com/blog/post/rebac-rag}
 \bibitem{honeybee} H. Zhong, M. Lentz, N. Narodytska, A. Szekeres, and K. Rong. HoneyBee: Efficient role-based access control for vector databases via dynamic partitioning. \textit{Proc. ACM Manag. Data}, 4(1), 2026. arXiv:2505.01538.
